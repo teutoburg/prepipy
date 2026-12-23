@@ -3,12 +3,13 @@ name: Check Markdown links
 on:
   push:
   schedule:
-    - # Run every day at 5:00 UTC
+    # Run every day at 5:00 UTC
     - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   markdown-link-check:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@master
-    - uses: gaurav-nelson/github-action-markdown-link-check@v1
+    uses: AstarVienna/DevOps/.github/workflows/markdown_link_check.yml@main
