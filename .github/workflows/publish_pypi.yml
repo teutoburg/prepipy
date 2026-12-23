@@ -1,32 +1,52 @@
+# Adapted from AstarVienna/DevOps/.github/workflows/publish_pypi.yml (b0af749).
+# That workflow cannot be called directly from here, as GitHub only passes
+# inherited secrets (PYPI_TOKEN) within the same organization.
 name: Release on PyPI
 on:
   release:
     types:
       - published
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  Build:
     name: Build package using Poetry
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # to attach files to the release
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Install poetry
+        shell: bash
+        run: pipx install poetry==2.5.2
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
-      - name: Set up Poetry
-        uses: abatilo/actions-poetry@v2
-        with:
-          poetry-version: "1.7.1"
+      - name: Verify tag matches package version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          PKGVER=$(poetry version -s)
+          if [ "${TAG#v}" != "$PKGVER" ]; then
+            echo "::error::Release tag $TAG does not match package version $PKGVER at the tagged commit."
+            exit 1
+          fi
+
+      - name: Create step summary
+        run: echo "## Building $(poetry version)" >> $GITHUB_STEP_SUMMARY
 
       - name: Build package
-        run: poetry build
+        run: poetry build >> $GITHUB_STEP_SUMMARY
 
       - name: Store distribution files
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: distribution
           path: dist/
@@ -37,27 +57,33 @@ jobs:
           upload_url: ${{ github.event.release.upload_url }}
           asset_path: dist/*
 
-  publish:
+      - name: Add to step summary
+        if: ${{ success() }}
+        run: echo "### Successfully built package" >> $GITHUB_STEP_SUMMARY
+
+  Publish:
     name: Publish package to PyPI
     runs-on: ubuntu-latest
-    needs: build
-    if: needs.build.result == 'success'
+    needs: Build
+    if: ${{ needs.Build.result == 'success' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Install poetry
+        shell: bash
+        run: pipx install poetry==2.5.2
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
-      - name: Set up Poetry
-        uses: abatilo/actions-poetry@v2
-        with:
-          poetry-version: "1.7.1"
+      - name: Create step summary
+        run: echo "## Publishing $(poetry version) to PyPI" >> $GITHUB_STEP_SUMMARY
 
       - name: Retrieve distribution files
-        uses: actions/download-artifact@v4.1.7
+        uses: actions/download-artifact@v8
         with:
           name: distribution
           path: dist/
@@ -65,14 +91,23 @@ jobs:
       - name: Publish to PyPI
         env:
           POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_TOKEN }}
-        run: poetry publish
+        run: poetry publish >> $GITHUB_STEP_SUMMARY
 
-  bump:
+      - name: Add to step summary
+        if: ${{ success() }}
+        run: |
+          echo "### Successfully published package on PyPI" >> $GITHUB_STEP_SUMMARY
+          PKGVER=$(poetry version)
+          SUBURL="${PKGVER// //}"
+          echo "https://pypi.org/project/$SUBURL/" >> $GITHUB_STEP_SUMMARY
+
+  Bump:
     name: Bump to (next) dev version
-    needs: publish
-    if: ${{ needs.publish.result == 'success' }}
+    needs: Publish
+    if: ${{ needs.Publish.result == 'success' }}
     uses: ./.github/workflows/bump.yml
-    secrets: inherit
+    permissions:
+      contents: write
     with:
       rule: prerelease
       branch: main
