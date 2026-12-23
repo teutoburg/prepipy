@@ -14,6 +14,7 @@ import pytest
 from astropy.io import fits
 from PIL import Image
 
+from prepipy.framework import JPEGPicture
 from prepipy.rgbcombo import main
 
 from .conftest import CONFIG_YML, SHAPE
@@ -140,6 +141,60 @@ def test_config_without_optional_sections(run, config_files):
         "!Configurator\nuse_bands: [Band_R, Band_G, Band_B]\n"
         "combinations:\n  - [R, G, B]\n", "utf-8")
     assert set(run()) == {"src_img_RGB.jpeg"}
+
+
+HTMLS = {"src_img_RGB.html", "src_img_GBX.html"}
+STRETCHED = {f"{band}_stretched.fits" for band in "RGBX"}
+PARTIAL = {f"{band}_partial.fits" for band in "RGBX"}
+
+
+@pytest.mark.parametrize("option, args, expected", [
+    ("description: True", (), JPEGS | HTMLS),
+    ("description: yes", (), JPEGS | HTMLS),
+    ("description: False", (), JPEGS),
+    ("description: no", (), JPEGS),
+    ("description: False", ("-d",), JPEGS | HTMLS),
+    ("fits_dump: True", (), JPEGS | STRETCHED),
+    ("fits_dump: True", ("-d",), JPEGS | STRETCHED | HTMLS),
+    ("partial: True", (), PARTIAL)])
+def test_general_options_from_config(run, config_files, option, args,
+                                     expected):
+    config = CONFIG_YML.format(hdu=0).replace("  hdu:", f"  {option}\n  hdu:")
+    config_files[0].write_text(config, "utf-8")
+    assert set(run(*args)) == expected
+
+
+@pytest.mark.parametrize("option, args, called", [
+    ("0", (), False), ("1", (), False), ("2", (), True), ("no", (), False),
+    ("0", ("-mm",), True), ("2", ("-m",), False)])
+def test_multiprocess_from_config(run, config_files, monkeypatch, option, args,
+                                  called):
+    calls = []
+    original = JPEGPicture.add_fits_frames_mp
+
+    def _spy(*args):
+        calls.append(args)
+        return original(*args)
+    monkeypatch.setattr(JPEGPicture, "add_fits_frames_mp", _spy)
+
+    config = CONFIG_YML.format(hdu=0).replace(
+        "  hdu:", f"  multiprocess: {option}\n  hdu:")
+    config_files[0].write_text(config, "utf-8")
+    assert set(run(*args)) == JPEGS
+    assert bool(calls) == called
+
+
+@pytest.mark.parametrize("yes, no", [("True", "False"), ("yes", "no")])
+def test_yes_no_in_config(run, config_files, yes, no):
+    config = CONFIG_YML.format(hdu=0)
+    config_files[0].write_text(config.replace("adjust: True", f"adjust: {yes}"),
+                               "utf-8")
+    adjusted = run(outname="adjusted")
+    config_files[0].write_text(config.replace("adjust: True", f"adjust: {no}"),
+                               "utf-8")
+    not_adjusted = run(outname="not_adjusted")
+    assert set(adjusted) == set(not_adjusted) == JPEGS
+    assert adjusted != not_adjusted
 
 
 @pytest.mark.parametrize("args", [(), ("-mm",), ("-p",)])

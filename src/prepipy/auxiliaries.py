@@ -49,6 +49,16 @@ def _dump_rgb_channels(picture: RGBPicture, dump_path: Path) -> None:
     logger.info("Done dumping all channels for this combination.")
 
 
+def _parse_yes_no(value: Any, current: Any) -> Any:
+    """Convert yes/no to bool if `current` is a bool (or int) option.
+
+    YAML 1.2 treats these as strings, so "no" would be considered True.
+    """
+    if isinstance(value, str) and isinstance(current, int):
+        return {"yes": True, "no": False}.get(value.lower(), value)
+    return value
+
+
 def _recursive_replace(instance: _D, **kwargs) -> _D:
     for field in fields(instance):
         new_val = None
@@ -58,7 +68,10 @@ def _recursive_replace(instance: _D, **kwargs) -> _D:
                 subkwargs = {key: value for key, value in kwargs[field.name].items() if key in sfl and value is not None}
             except KeyError:
                 subkwargs = {key: value for key, value in kwargs.items() if key in sfl and value is not None}
-            new_val = replace(getattr(instance, field.name), **subkwargs)
+            subinstance = getattr(instance, field.name)
+            subkwargs = {key: _parse_yes_no(value, getattr(subinstance, key))
+                         for key, value in subkwargs.items()}
+            new_val = replace(subinstance, **subkwargs)
         elif field.name in kwargs:
             new_val = kwargs[field.name]
         else:

@@ -3,7 +3,7 @@
 general: !GeneralConfigurator
   filenames: ${image_name}_${band_name}.fits
   # e.g. $band_name/fits/$image_name.fits or ${image_name}_${band_name}.fits
-  multiprocess: 0       # no (default) or yes
+  multiprocess: 0       # 0 (default), 1 or 2, same as using -m or -mm
   hdu: 0                # FITS HDU where image data is stored
 process: !ProcessConfigurator
   grey_mode: normal     # normal, lessback or moreback
