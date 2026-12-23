@@ -194,6 +194,11 @@ class Frame():
     def __init__(self, image: npt.ArrayLike, band: Band,
                  header: Union[fits.Header, None] = None, **kwargs: Any):
         self.image = np.asarray(image)
+        if np.issubdtype(self.image.dtype, np.integer):
+            # All processing is done in-place and requires floats. Results in
+            # float32 for up to 16 bit, float64 for larger integers.
+            self.image = self.image.astype(
+                np.result_type(self.image.dtype, np.float32))
         self.header = header
         self.coords = wcs.WCS(self.header)
 
