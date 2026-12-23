@@ -28,8 +28,14 @@ numpy = "^2.0"
 colorama = "^0.4.6"
 regions = ">=0.12,<1.0"
 
+[tool.poetry.group.test.dependencies]
+pytest = "^9.0"
+
 [tool.poetry.scripts]
 rgbcombo = "prepipy.rgbcombo:main"
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
 
 [build-system]
 requires = ["poetry-core"]
