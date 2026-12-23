@@ -757,11 +757,12 @@ class Picture():
     def add_fits_frames_mp(self,
                            input_path: Path,
                            fname_template: Template,
-                           bands: Iterable[Band]) -> None:
+                           bands: Iterable[Band],
+                           hdu: int = 0) -> None:
         """Add frames from fits files for each band, using multiprocessing."""
         args = [(input_path/fname_template.substitute(image_name=self.name,
                                                       band_name=band.name),
-                 band)
+                 band, hdu)
                 for band in bands]
         with Pool(len(args)) as pool:
             framelist = pool.starmap(Frame.from_fits, args)

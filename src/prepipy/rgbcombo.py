@@ -123,12 +123,23 @@ def create_picture(image_name: str,
                    hdu: int = 0) -> JPEGPicture:
     """Factory for JPEGPicture class."""
     new_pic = JPEGPicture(name=image_name)
+    failings = False
     if multi >= 2:
         logger.info("Using multiprocessing for preprocessing of frames...")
-        new_pic.add_fits_frames_mp(input_path, fname_template, bands)
+        found_bands = []
+        for band in bands:
+            fname = fname_template.substitute(image_name=image_name,
+                                              band_name=band.name)
+            if (input_path/fname).exists():
+                found_bands.append(band)
+            else:
+                logger.error("No input file found for %s band", band.name)
+                failings = True
+        if found_bands:
+            new_pic.add_fits_frames_mp(input_path, fname_template,
+                                       found_bands, hdu)
     else:
         with logging_redirect_tqdm(loggers=all_loggers):
-            failings = False
             for band in tqdm(bands, bar_format=tqdm_fmt):
                 fname = fname_template.substitute(image_name=image_name,
                                                   band_name=band.name)
