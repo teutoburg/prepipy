@@ -13,8 +13,7 @@ from string import Template
 from pathlib import Path
 from shutil import get_terminal_size
 from collections.abc import Iterable, Collection, Callable
-from typing import Optional, TypeVar
-from typing_extensions import ParamSpec
+from typing import Optional, ParamSpec, TypeVar
 from time import perf_counter
 
 from ruamel.yaml import YAML
