@@ -336,6 +336,8 @@ def main() -> int:
                                      description="""Combines RGB channels to
                                      color image including stretching.""")
 
+    # Defaults of all options must be None, otherwise they'd override the config
+    # file even if the option is not used.
     parser.add_argument("input_path",
                         type=Path,
                         help="""The file path to the input fits files
@@ -366,7 +368,7 @@ def main() -> int:
                         mode, setting to 'lessback' may help.""")
     parser.add_argument("-m", "--multiprocess",
                         action="count",
-                        default=0,
+                        default=None,
                         help="""Whether to use multiprocessing. Using this
                         option once will make use of multiprocessing to split
                         creation of multiple images between processes. Using it
@@ -377,6 +379,7 @@ def main() -> int:
                         will not have any effect.""")
     parser.add_argument("-d", "--description",
                         action="store_true",
+                        default=None,
                         help="""Whether to include a html description file
                         about the image. If set, a file with the same name as
                         each processes image will be saved in the output
@@ -384,11 +387,13 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("-f", "--fits-dump",
                        action="store_true",
+                       default=None,
                        help="""Dump stretched single-band FITS files into the
                        specified output directory. This option cannot be used
                        in combination with the optionn -p.""")
     group.add_argument("-p", "--partial",
                        action="store_true",
+                       default=None,
                        help="""Perform only pre-processing and normalisation.
                        No stretching is performed, no RGB image is created, all
                        parameters associated with those processes will be
@@ -411,6 +416,7 @@ def main() -> int:
                         be entirely ignored!""")
     parser.add_argument("--create-outfolders",
                         action="store_true",
+                        default=None,
                         help="""Whether to create a separate folder in the
                         output path for each picture, which may already exist.
                         Can only be used if -m option is set.""")
