@@ -1,0 +1,8 @@
+# Used by the markdown link check instead of the default configuration from
+# AstarVienna/DevOps.
+dirs:
+  - ./
+ignorePatterns:
+  - pattern: '^https://www.gnu.org/licenses.*$'
+  # Rejects automated requests (403)
+  - pattern: '^https://stackoverflow.com/.*$'
