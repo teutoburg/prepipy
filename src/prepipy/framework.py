@@ -363,7 +363,7 @@ class Frame():
         """Show frame as 3D plot (z=intensity)."""
         x_grid, y_grid = np.mgrid[0:self.image.shape[0], 0:self.image.shape[1]]
         fig = plt.figure()
-        axis = fig.gca(projection="3d")
+        axis = fig.add_subplot(projection="3d")
         axis.plot_surface(x_grid, y_grid, self.image, rstride=1, cstride=1,
                           cmap="viridis", linewidth=0)
         axis.set_title(self.band.name)
