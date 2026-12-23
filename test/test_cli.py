@@ -28,9 +28,9 @@ def run(tmp_path, fits_dir, config_files, monkeypatch):
     cwd.mkdir()
     monkeypatch.chdir(cwd)
 
-    def _run(*args, outname="output", use_config=True):
+    def _run(*args, input_path=fits_dir, outname="output", use_config=True):
         out = tmp_path / outname
-        argv = ["rgbcombo", str(fits_dir), "src", "-o", str(out), *args]
+        argv = ["rgbcombo", str(input_path), "src", "-o", str(out), *args]
         if use_config:
             argv += ["-c", str(config_files[0]), "-b", str(config_files[1])]
         monkeypatch.setattr(sys, "argv", argv)
@@ -87,11 +87,13 @@ def test_masking(run, tmp_path):
     assert masked != run(outname="unmasked")
 
 
-def test_integer_input(run, fits_dir):
-    for path in fits_dir.iterdir():
-        data, header = fits.getdata(path, header=True)
-        fits.writeto(path, (data * 50).astype("int16"), header, overwrite=True)
-    assert set(run()) == JPEGS
+def test_integer_input(run, tmp_path, images, header):
+    path = tmp_path / "integer"
+    path.mkdir()
+    for band, image in images.items():
+        fits.writeto(path / f"src_{band}.fits", (image * 50).astype("int16"),
+                     header)
+    assert set(run(input_path=path)) == JPEGS
 
 
 def test_multiprocessing_same_output(run):
@@ -101,15 +103,18 @@ def test_multiprocessing_same_output(run):
 
 
 @pytest.mark.parametrize("args", [(), ("-mm",)])
-def test_configured_hdu_is_used(run, fits_dir, config_files, args):
+def test_configured_hdu_is_used(run, tmp_path, images, header, config_files,
+                                args):
     expected = run("-p", outname="expected")
     assert len(expected) == 4
-    for path in fits_dir.iterdir():
-        data, header = fits.getdata(path, header=True)
-        fits.HDUList([fits.PrimaryHDU(data[::-1]),
-                      fits.ImageHDU(data, header)]).writeto(path, overwrite=True)
+    path = tmp_path / "multi"
+    path.mkdir()
+    for band, image in images.items():
+        fits.HDUList([fits.PrimaryHDU(image[::-1]),
+                      fits.ImageHDU(image, header)]
+                     ).writeto(path / f"src_{band}.fits")
     config_files[0].write_text(CONFIG_YML.format(hdu=1), "utf-8")
-    output = run("-p", *args)
+    output = run("-p", *args, input_path=path)
     assert set(output) == set(expected)
     for name, content in output.items():
         np.testing.assert_array_equal(
