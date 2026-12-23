@@ -22,9 +22,23 @@ __copyright__ = "Copyright 2023"
 
 yaml = YAML()
 
+
+class _YAMLDefaults:
+    """Mixin to use default values for anything missing or empty in YAML.
+
+    When loading YAML objects, `__init__` is bypassed and only the attributes
+    found in the file are set, see `YAML.register_class`.
+    """
+
+    def __setstate__(self, state):
+        self.__init__()
+        self.__dict__.update({key: value for key, value in state.items()
+                              if value is not None})
+
+
 @yaml_object(yaml)
 @dataclass
-class GeneralConfigurator:
+class GeneralConfigurator(_YAMLDefaults):
     filenames: str = "${image_name}_${band_name}.fits"
     # e.g. $band_name/fits/$image_name.fits or ${image_name}_${band_name}.fits
     multiprocess: int = 0      # int (default=0), details see cmd args
@@ -38,7 +52,7 @@ class GeneralConfigurator:
 
 @yaml_object(yaml)
 @dataclass
-class ProcessConfigurator:
+class ProcessConfigurator(_YAMLDefaults):
     grey_mode: str = "normal"  # normal, lessback or moreback
     rgb_adjust: bool = False   # no (default) or yes
     alpha: float = 1.          # float (default=1.), typ. 1-2
@@ -55,7 +69,7 @@ class ProcessConfigurator:
 
 @yaml_object(yaml)
 @dataclass
-class FiguresConfigurator:
+class FiguresConfigurator(_YAMLDefaults):
     titlemode: str = "debug"       # debug or pub
     include_suptitle: bool = True  # yes (default) or no
     figsize: list[float] = field(default_factory=lambda: [3, 5.6])
@@ -69,7 +83,7 @@ class FiguresConfigurator:
 
 @yaml_object(yaml)
 @dataclass
-class Configurator:
+class Configurator(_YAMLDefaults):
     general: GeneralConfigurator = field(default_factory=lambda: GeneralConfigurator())
     process: ProcessConfigurator = field(default_factory=lambda: ProcessConfigurator())
     figures: FiguresConfigurator = field(default_factory=lambda: FiguresConfigurator())

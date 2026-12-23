@@ -274,6 +274,8 @@ def create_rgb_image(input_path: Path,
                          fname_template, bands,
                          config.general.multiprocess,
                          config.general.hdu)
+    if not pic.frames:
+        raise BandNotFoundError("No input files could be loaded.")
 
     if (n_shapes := len(set(frame.image.shape for frame in pic.frames))) > 1:
         if config.general.partial:
@@ -303,6 +305,7 @@ def create_rgb_image(input_path: Path,
         logger.info("Dumping of partial frames complete, exiting process.")
         return pic
 
+    n_done = 0
     with logging_redirect_tqdm(loggers=all_loggers):
         for combo in tqdm(config.combinations,
                           total=(n_combos := len(config.combinations)),
@@ -311,15 +314,18 @@ def create_rgb_image(input_path: Path,
                 pic = process_combination(pic, combo, n_combos == 1,
                                           output_path,
                                           config.general, config.process)
+                n_done += 1
             except BandNotFoundError as err:
                 logger.warning("Skipping combination %s.", "".join(combo))
                 continue
+    if not n_done:
+        raise BandNotFoundError("None of the combinations could be created.")
     logger.info("Image %s fully completed.", pic.name)
     return pic
 
 
-def main() -> None:
-    """Execute in script mode."""
+def main() -> int:
+    """Execute in script mode, return exit code (0 for success, 1 if failed)."""
     global logger
     logger = _logging_configurator()
     global all_loggers
@@ -422,15 +428,22 @@ def main() -> None:
         config = auxiliaries._config_parser(Configurator(),
                                             config_path=args.config_file,
                                             cmd_args=vars(args))
+        if not (config.combinations or config.general.partial):
+            raise Error("No RGB combinations found in config file or --rgb.")
         bands = list(auxiliaries._bands_parser(config, args.bands_file))
+        if not bands:
+            raise Error("No bands found in config files or --rgb.")
         create_rgb_image(args.input_path, output_path, args.image_name, config,
                          bands)
     except Error as err:
         logger.critical("INTERNAL ERROR, ABORTING PROCESS", exc_info=err)
         _pretty_info_log("aborted", console_width=width)
+        return 1
     except Exception as err:
         logger.critical("UNEXPECTED ERROR, ABORTING PROCESS", exc_info=err)
         _pretty_info_log("aborted", console_width=width)
+        return 1
+    return 0
 
 
 def _logging_configurator() -> logging.Logger:
@@ -456,6 +469,6 @@ logger = logging.getLogger(__name__)
 
 
 if __name__ == "__main__":
-    main()
+    exit_code = main()
     gc.collect()
-    sys.exit(0)
+    sys.exit(exit_code)

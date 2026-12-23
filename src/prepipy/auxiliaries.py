@@ -90,14 +90,15 @@ def _config_parser(default: Configurator,
     if cmd_args is not None:
         config = _recursive_replace(config, **cmd_args)
     if not config.combinations:
-        if cmd_args is not None:
+        if cmd_args is not None and cmd_args.get("rgb"):
             config.combinations = [cmd_args["rgb"]]
     logger.debug("Final config file is: %s", config)
     return config
 
 
 def _fallback_bands(combos: list[list[str]]) -> Iterable[Band]:
-    all_combos = {band for combo in combos for band in combo}
+    # Use dict rather than set to preserve order
+    all_combos = dict.fromkeys(band for combo in combos for band in combo)
     bands = (Band(band) for band in all_combos)
     logger.warning(("Bands reconstructed from main config file do not "
                     "contain metadata. RGB combinations cannot be checked "
@@ -112,7 +113,9 @@ def _bands_parser(config: Configurator,
         fallback_bands_path = absolute_path/"local"/DEFAULT_BANDS_NAME
     bands_path = bands_path or fallback_bands_path
     try:
-        bands: Iterable[Band] = Band.from_yaml_file(bands_path, use_bands)
+        # Need list here, generator would only raise once it's consumed
+        bands: Iterable[Band] = list(Band.from_yaml_file(bands_path,
+                                                         use_bands))
     except FileNotFoundError:
         logger.error(("No bands config file found! Attempting to reconstruct "
                       "bands from main config file..."))
