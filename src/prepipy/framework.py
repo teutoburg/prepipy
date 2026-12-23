@@ -554,7 +554,10 @@ class Frame():
             raise KeyError(f"Mode must be one of {list(def_kwargs.keys())}.")
 
         items = itemgetter("gamma", "a", "b", "i_t")
-        gamma, slope, offset, thresh = items(def_kwargs[stiff_mode] | kwargs)
+        # Values loaded by ruamel.yaml are instances of a float subclass, which
+        # would cause numpy 2+ to promote float32 images to float64.
+        gamma, slope, offset, thresh = map(
+            float, items(def_kwargs[stiff_mode] | kwargs))
         logger.debug("STIFF stretching using gamma=%.3f, a=%f, b=%f, i_t=%f",
                      gamma, slope, offset, thresh)
 
@@ -1142,7 +1145,8 @@ class RGBPicture(Picture):
         lum = np.array(self.luminance())
         n_channels = len(self.rgb_channels)
         assert n_channels <= 4
-        alpha /= n_channels
+        # Plain float needed to preserve float32 images, see stiff_stretch.
+        alpha = float(alpha) / n_channels
 
         channels = [channel.image for channel in self.rgb_channels]
         channels_adj = []

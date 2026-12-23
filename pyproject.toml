@@ -23,10 +23,10 @@ Pillow = "^13.0.0"
 astropy = "^7.2.4"
 matplotlib = "^3.11.2"
 tqdm = "^4.66.1"
-numpy = "^1.24.4"
+numpy = "^2.0"
 "ruamel.yaml" = "^0.17.21"
 colorama = "^0.4.6"
-regions = "^0.8"
+regions = ">=0.12,<1.0"
 
 [tool.poetry.scripts]
 rgbcombo = "prepipy.rgbcombo:main"
