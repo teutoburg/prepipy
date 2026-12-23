@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """End-to-end tests running the rgbcombo command line script.
 
-Note that ``main()`` logs any exception rather than raising it, so these tests
-need to check for the expected output files.
+Note that ``main()`` logs any exception rather than raising it and returns an
+exit code instead.
 """
 
+import subprocess
 import sys
 from importlib.metadata import entry_points
 
@@ -28,13 +29,14 @@ def run(tmp_path, fits_dir, config_files, monkeypatch):
     cwd.mkdir()
     monkeypatch.chdir(cwd)
 
-    def _run(*args, input_path=fits_dir, outname="output", use_config=True):
+    def _run(*args, input_path=fits_dir, outname="output", use_config=True,
+             exit_code=0):
         out = tmp_path / outname
         argv = ["rgbcombo", str(input_path), "src", "-o", str(out), *args]
         if use_config:
             argv += ["-c", str(config_files[0]), "-b", str(config_files[1])]
         monkeypatch.setattr(sys, "argv", argv)
-        main()
+        assert main() == exit_code
         return {path.name: path.read_bytes() for path in out.iterdir()}
     return _run
 
@@ -128,8 +130,41 @@ def test_missing_file_skips_combination(run, fits_dir, args):
     assert set(run(*args)) == {"src_img_RGB.jpeg"}
 
 
-@pytest.mark.xfail(strict=True, reason="Fallback for missing bands file is "
-                   "never used, because Band.from_yaml_file is a generator.")
 def test_rgb_option_without_config_files(run):
     output = run("--rgb", "R", "--rgb", "G", "--rgb", "B", use_config=False)
     assert set(output) == {"src_img_RGB.jpeg"}
+
+
+def test_config_without_optional_sections(run, config_files):
+    config_files[0].write_text(
+        "!Configurator\nuse_bands: [Band_R, Band_G, Band_B]\n"
+        "combinations:\n  - [R, G, B]\n", "utf-8")
+    assert set(run()) == {"src_img_RGB.jpeg"}
+
+
+@pytest.mark.parametrize("args", [(), ("-mm",), ("-p",)])
+def test_no_input_files_fails(run, tmp_path, args):
+    path = tmp_path / "empty"
+    path.mkdir()
+    assert not run(*args, input_path=path, exit_code=1)
+
+
+def test_all_combinations_skipped_fails(run, fits_dir):
+    (fits_dir / "src_B.fits").unlink()  # used in both combinations
+    assert not run(exit_code=1)
+
+
+def test_no_combinations_fails(run):
+    assert not run(use_config=False, exit_code=1)
+
+
+def test_unexpected_error_fails(run, fits_dir):
+    (fits_dir / "src_R.fits").write_bytes(b"This is not a FITS file.")
+    assert not run(exit_code=1)
+
+
+def test_exit_code_of_script(tmp_path):
+    """Check actual process, as main() only returns the exit code."""
+    args = [sys.executable, "-m", "prepipy.rgbcombo", str(tmp_path), "src",
+            "--rgb", "R", "-o", str(tmp_path / "output")]
+    assert subprocess.run(args, cwd=tmp_path).returncode == 1
