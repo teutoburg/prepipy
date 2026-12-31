@@ -38,7 +38,7 @@ Development feature, not part of the current release.
 The input images are expected to fullfill the following criteria:
 - FITS format images with the images data appearing in the primary HDU.
 - Pixel scale and position matching across all input images. No additional resampling/reprojection is performed.
-- WCS information is present in the FITS files.
+- Basic JPEG output works without WCS if the frames are already aligned pixel by pixel. `rgbcombo` warns when it cannot verify a frame's pixel scale. Sky masks and HTML descriptions require celestial WCS in the first frame.
 
 ### Setting options
 

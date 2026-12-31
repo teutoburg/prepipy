@@ -286,7 +286,21 @@ def create_rgb_image(input_path: Path,
             raise FramesMisalignedError((f"Found {n_shapes} distinct shapes "
                                          f"for {len(pic.frames)} frames."))
 
-    if (n_scales := len(set(frame.pixel_scale for frame in pic.frames))) > 1:
+    needs_wcs = config.general.description or config.process.mask_path is not None
+    if needs_wcs and not config.general.partial and not pic.coords.has_celestial:
+        raise Error("HTML descriptions and sky masks require celestial WCS "
+                    "in the first frame.")
+
+    # Without WCS, Astropy supplies unitless pixel axes.
+    scales = set()
+    for frame in pic.frames:
+        if any(frame.coords.world_axis_units):
+            scales.add(frame.pixel_scale)
+        else:
+            logger.warning("No WCS scale for band %s, assuming pixel alignment.",
+                           frame.band.name)
+
+    if (n_scales := len(scales)) > 1:
         if config.general.partial:
             logger.warning(("Found %d distinct pixel scales for %d frames. "
                             "Partial images can still be produced. Proceed "

@@ -55,6 +55,25 @@ def test_default(run, tmp_path):
             assert np.asarray(img).std() > 5  # not just a blank image
 
 
+def test_without_wcs(run, tmp_path, fits_dir, images, capsys):
+    run(outname="reference")
+    for band, image in images.items():
+        fits.writeto(fits_dir / f"src_{band}.fits", image, overwrite=True)
+    assert set(run()) == JPEGS
+    assert "assuming pixel alignment" in capsys.readouterr().out
+    for name in JPEGS:
+        with Image.open(tmp_path / "reference" / name) as expected:
+            with Image.open(tmp_path / "output" / name) as actual:
+                np.testing.assert_array_equal(actual, expected)
+
+
+def test_missing_wcs_still_checks_known_scales(run, fits_dir, images, capsys):
+    fits.writeto(fits_dir / "src_R.fits", images["R"], overwrite=True)
+    fits.setval(fits_dir / "src_B.fits", "CDELT1", value=-16 / 3600)
+    assert not run(exit_code=1)
+    assert "distinct pixel scales" in capsys.readouterr().out
+
+
 def test_description(run):
     output = run("-d")
     assert set(output) == JPEGS | {"src_img_RGB.html", "src_img_GBX.html"}
@@ -80,14 +99,27 @@ def test_partial(run, tmp_path):
         assert (data.min(), data.max()) == (0., 1.)
 
 
-def test_masking(run, tmp_path):
+@pytest.fixture
+def sky_mask(tmp_path):
     mask = tmp_path / "mask.yml"
     mask.write_text("center:\n  mode: limit\n  type: circ\n"
                     "  coords: [[83.5, -5.38]]\n"
                     "  size: {angle: 80, unit: arcsec}\n", "utf-8")
-    masked = run("--masking", str(mask), outname="masked")
+    return str(mask)
+
+
+def test_masking(run, sky_mask):
+    masked = run("--masking", sky_mask, outname="masked")
     assert set(masked) == JPEGS
     assert masked != run(outname="unmasked")
+
+
+@pytest.mark.parametrize("option", ["-d", "--masking"])
+def test_sky_options_require_wcs(run, fits_dir, images, capsys, option, sky_mask):
+    fits.writeto(fits_dir / "src_R.fits", images["R"], overwrite=True)
+    args = [option, sky_mask] if option == "--masking" else [option]
+    assert not run(*args, exit_code=1)
+    assert "require celestial WCS" in capsys.readouterr().out
 
 
 def test_integer_input(run, tmp_path, images, header):
